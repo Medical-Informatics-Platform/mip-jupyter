@@ -25,6 +25,11 @@ dm.tree()  # collapsible HTML in notebooks; str(...) for ASCII
 dm.variables.to_frame()  # includes group_path / n_categories
 ```
 
+Catalog variable types `continuous` and `discrete` are numerical. `nominal`,
+`ordinal`, and `binary` are categorical. Missing types and legacy types such as
+`real`, `integer`, and `text` are unclassified. The client ignores the legacy
+`sql_type` and `is_categorical` fields.
+
 ## Filters and preprocessing
 
 ```python

@@ -21,6 +21,12 @@ dm.variables["Age"]
 dm.variables.search("MMSE")
 ```
 
+Catalog variables with type `continuous` or `discrete` appear in
+`dm.variables.numerical()`. Types `nominal`, `ordinal`, and `binary` appear in
+`dm.variables.categorical()`. Variables with missing types or legacy types such
+as `real`, `integer`, and `text` are excluded from both filtered lists. The
+client ignores the legacy `sql_type` and `is_categorical` fields.
+
 ## Discoverability
 
 Every notebook object exposes `.help()` — for example `dm.help()` or `pipeline.help()`. See [How to choose the right API call](how-to-choose.md) for a goal → method guide.
