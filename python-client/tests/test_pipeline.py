@@ -168,7 +168,7 @@ class TestPipeline(unittest.TestCase):
         )
         creator_step = analysis["preprocessing"][1]
         self.assertEqual(creator_step["parameters"]["strategy"], "filter_rules")
-        self.assertEqual(creator_step["parameters"]["code"], "cognitive_profile")
+        self.assertEqual(creator_step["parameters"]["new_column_names"], ["cognitive_profile"])
         self.assertIn("Preserved", creator_step["parameters"]["rules"])
 
     def test_pipeline_logistic_regression_can_use_derived_variable(self):

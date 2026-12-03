@@ -49,7 +49,7 @@ class TestCategoricalColumnCreator(unittest.TestCase):
 
         spec = creator.spec()
         self.assertEqual(spec["name"], "categorical_column_creator")
-        self.assertEqual(spec["parameters"]["code"], "cognitive_profile")
+        self.assertEqual(spec["parameters"]["new_column_names"], ["cognitive_profile"])
         self.assertEqual(spec["parameters"]["strategy"], "filter_rules")
         self.assertEqual(spec["parameters"]["default_enumeration"], "Unclassified")
         self.assertEqual(spec["parameters"]["rules"]["Preserved"]["operator"], "greater_or_equal")

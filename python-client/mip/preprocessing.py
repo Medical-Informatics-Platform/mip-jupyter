@@ -149,7 +149,7 @@ class CategoricalColumnCreator(PreprocessingStep):
 
     def _build_parameters(self) -> dict[str, Any]:
         parameters: dict[str, Any] = {
-            "code": self._code,
+            "new_column_names": [self._code],
             "strategy": "filter_rules",
             "rules": {
                 enumeration: rule.to_payload() if hasattr(rule, "to_payload") else rule.explain()
