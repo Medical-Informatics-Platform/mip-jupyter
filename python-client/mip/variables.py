@@ -82,7 +82,8 @@ class Variable:
         return payload
 
     def _type(self) -> str:
-        return str(self._data.get("type") or "").lower()
+        raw = self._data.get("type")
+        return raw.strip().lower() if isinstance(raw, str) else ""
 
     def is_numerical(self) -> bool:
         return self._type() in NUMERICAL_TYPES
