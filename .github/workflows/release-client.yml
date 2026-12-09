@@ -1,4 +1,4 @@
-name: Release mip-client
+name: Release mip-analysis-client
 
 # Every release also publishes the client to PyPI, at the release's version.
 # Published GitHub releases are immutable, so the wheel and sdist go to PyPI instead of
@@ -15,7 +15,7 @@ jobs:
     # PyPI trusted publishing: the PyPI project trusts this repository, workflow and environment.
     environment:
       name: pypi
-      url: https://pypi.org/project/mip-client/${{ github.event.release.tag_name }}/
+      url: https://pypi.org/project/mip-analysis-client/${{ github.event.release.tag_name }}/
     permissions:
       contents: read
       id-token: write

@@ -2,7 +2,7 @@
 
 ## Versioning
 
-- `python-client/` (`mip-client` package, import `mip`) is released with every release, at the release's version: set `version` in `python-client/pyproject.toml` to the release tag and run `uv lock` before publishing (see `python-client/README.md`). Pre-releases ship images only.
+- `python-client/` (`mip-analysis-client` package, import `mip`) is released with every release, at the release's version: set `version` in `python-client/pyproject.toml` to the release tag and run `uv lock` before publishing (see `python-client/README.md`). Pre-releases ship images only.
 - Container images are tagged separately (for example `hbpmip/mip-jupyter:dev`).
 
 ## Build checklist
@@ -36,9 +36,9 @@ GitHub Actions workflows in `.github/workflows/`:
 
 ## Publishing
 
-Publishing a GitHub release runs `release-client.yml`, which publishes the `mip-client` wheel and sdist to [PyPI](https://pypi.org/project/mip-client/) (releases are immutable, so assets cannot be attached after publishing), and `publish_images.yml`, which builds and pushes both images, tagged with the release tag, to Docker Hub and EBRAINS Harbor:
+Publishing a GitHub release runs `release-client.yml`, which publishes the `mip-analysis-client` wheel and sdist to [PyPI](https://pypi.org/project/mip-analysis-client/) (releases are immutable, so assets cannot be attached after publishing), and `publish_images.yml`, which builds and pushes both images, tagged with the release tag, to Docker Hub and EBRAINS Harbor:
 
 - `hbpmip/mip-jupyter` (single-user)
 - `hbpmip/mip-jupyterhub` (Hub)
 
-Harbor copies live under `docker-registry.ebrains.eu/medical-informatics-platform/`. Required repository secrets: `DOCKER_USERNAME`, `DOCKER_PASSWORD`, `HARBOR_USERNAME`, `HARBOR_PASSWORD`. PyPI needs no secret: the `mip-client` project on pypi.org has a trusted publisher for this repository, workflow `release-client.yml`, environment `pypi`. Update `docker/hub/jupyterhub_config.py` image references when rolling out a new single-user tag.
+Harbor copies live under `docker-registry.ebrains.eu/medical-informatics-platform/`. The image workflow uses the `DOCKER_USERNAME`, `DOCKER_PASSWORD`, `HARBOR_USERNAME`, and `HARBOR_PASSWORD` repository secrets. Register the `mip-analysis-client` Trusted Publisher on PyPI for this repository, workflow `release-client.yml`, and environment `pypi`. Update `docker/hub/jupyterhub_config.py` image references when rolling out a new single-user tag.

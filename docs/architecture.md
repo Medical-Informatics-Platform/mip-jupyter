@@ -18,7 +18,7 @@ Notebooks never call Exaflow directly.
 | `workspace/` | Production Jupyter users | `Welcome.ipynb` (seeded into `/home/jovyan/work`) |
 | `docs/user/` | Production Jupyter users | User docs (copied to workspace `docs/` at image build) |
 | `python-client/mip/agent_docs/` | AI agents | Task-scoped agent wiki (`AGENTS.md` bootstrap) |
-| `python-client/` | Developers | `mip-client` package (import `mip`), source and tests |
+| `python-client/` | Developers | `mip-analysis-client` package (import `mip`), source and tests |
 | `docker/` | Operators | Single-user and Hub image definitions |
 | `dev/` | Local developers | JupyterLab runner with Codex/MCP |
 | `docs/` (root) | Operators, developers | Architecture, release process, operators guide |

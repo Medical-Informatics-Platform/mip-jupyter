@@ -39,7 +39,7 @@ token, including ones users create on `/hub/token`; hub 401 = no stored platform
 
 ## Own computer (remote)
 
-User guide: `docs/user/remote-access.md`. `pip install mip-client`, then run
+User guide: `docs/user/remote-access.md`. `pip install mip-analysis-client`, then run
 `mip login https://<host>` for the device flow in a browser, or `mip login --token https://<host>`
 with a token from the portal's account page. `MIP_API_TOKEN` is a last resort for programs
 that cannot run `mip login --token`; never put it in `.env` files, notebooks or repositories.

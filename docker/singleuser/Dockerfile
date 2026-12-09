@@ -21,10 +21,10 @@ COPY python-client/pyproject.toml ./python-client/
 # This is `uv pip`, and its cache lives in the BuildKit cache mount, not the layer.
 # nosemgrep: semgrep-rules.dockerfile.best-practice.missing-pip-no-cache-dir
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev --no-install-project --no-install-package mip-client \
+    uv sync --locked --no-dev --no-install-project --no-install-package mip-analysis-client \
     && uv pip install --python /opt/venv/bin/python pip==26.3
 
-# Our packages: seconds to rebuild. uv.sources marks mip-client editable for local dev;
+# uv.sources marks mip-analysis-client editable for local development.
 # --no-editable copies it into the venv. --inexact keeps pip.
 COPY python-client/README.md ./python-client/
 COPY python-client/mip ./python-client/mip

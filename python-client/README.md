@@ -1,7 +1,7 @@
-# mip-client
+# mip-analysis-client
 
 Python client for MIP federated analysis via platform-backend analyses.
-The distribution is `mip-client`; the import name is `mip`.
+The distribution is `mip-analysis-client`; the import name is `mip`.
 
 This directory is a self-contained package: it never imports or reads files
 from the rest of mip-jupyter, so it can be released (and later moved) on its
@@ -10,13 +10,11 @@ own. Tests that check the notebook workspace live in `dev/`.
 ## Install
 
 ```bash
-python3 -m pip install "mip-client[notebook]==<version>"
+python3 -m pip install "mip-analysis-client[notebook]==<version>"
 ```
 
-`<version>` is a mip-jupyter release tag; every release publishes the client to
-[PyPI](https://pypi.org/project/mip-client/) at that version. Releases without a
-PyPI upload (0.2.1 and earlier) install from the tag:
-`python3 -m pip install "mip-client[notebook] @ git+https://github.com/Medical-Informatics-Platform/mip-jupyter@<version>#subdirectory=python-client"`.
+Use `0.3.1` or a later mip-jupyter release tag as `<version>` when installing
+from [PyPI](https://pypi.org/project/mip-analysis-client/).
 Drop `[notebook]` outside Jupyter.
 
 For development, `uv sync --extra dev` at the repository root installs this
@@ -100,7 +98,7 @@ uv run python verify_script.py
 The client ships with every mip-jupyter release, at the release's version.
 
 1. Before the release, set `version` in `pyproject.toml` to the release tag
-   (for example `0.3.0`), then run `uv lock` at the repository root, and commit.
+   (for example `0.3.1`), then run `uv lock` at the repository root, and commit.
 2. Publish the GitHub release. The release workflow fails if the tag and
    `version` disagree, and otherwise publishes the wheel and sdist to PyPI with
    trusted publishing (no token). Pre-releases ship images only.
