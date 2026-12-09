@@ -9,9 +9,11 @@ from .display import HelpText
 from .exceptions import MipBackendError
 from .labels import build_explain_lookup
 from .labels import build_field_enumeration_lookups
+from .labels import internal_code
 from .labels import sanitize_explain_dict
 from .catalog_registry import PIPELINE_METHOD_NAMES
 from .pipeline_algorithms import PipelineAlgorithmsMixin
+from .preprocessing import LongitudinalTransformer
 from .request_builder import build_analysis_payload
 from .request_builder import effective_missing_handler
 from .results import Result
@@ -108,7 +110,7 @@ class Pipeline(PipelineAlgorithmsMixin):
             datasets=self.analysis_set.datasets,
             analysis_set_variables=self.analysis_set.variables,
             filters=self.filters,
-            longitudinal=self.longitudinal,
+            longitudinal=self._longitudinal_for_payload(),
             handle_missing=self.handle_missing,
             outlier_handling=self.outlier_handling,
             new_columns=self.new_columns,
@@ -133,6 +135,24 @@ class Pipeline(PipelineAlgorithmsMixin):
             response = {**saved, "result": raw}
         kwargs = dict(result_kwargs or {})
         return result_class(raw=raw, payload=response, result_type=result_type or name, **kwargs)
+
+    def _variable_by_code(self, field_code: str) -> Any:
+        data_model = getattr(self.analysis_set, "data_model", None)
+        variables = getattr(data_model, "variables", None)
+        if variables is None:
+            return None
+        for variable in variables:
+            if internal_code(variable) == field_code:
+                return variable
+        return None
+
+    def _longitudinal_for_payload(self) -> Any:
+        step = self.longitudinal
+        if isinstance(step, LongitudinalTransformer):
+            visit_variable = self._variable_by_code("visitid")
+            if visit_variable is not None:
+                return step.with_resolved_visits(visit_variable)
+        return step
 
     def _lookup(self) -> dict[str, str]:
         return build_explain_lookup(

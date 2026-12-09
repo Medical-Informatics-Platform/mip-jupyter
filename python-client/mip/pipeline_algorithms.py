@@ -7,6 +7,7 @@ from typing import Mapping
 from typing import Sequence
 
 from .labels import public_label
+from .labels import resolve_level_code
 from .request_builder import code
 from .results import ModelResult
 from .results import Result
@@ -68,8 +69,8 @@ class PipelineAlgorithmsMixin:
             parameters={
                 "alt_hypothesis": alt_hypothesis,
                 "alpha": alpha,
-                "groupA": group_a,
-                "groupB": group_b,
+                "groupA": resolve_level_code(group_by, group_a),
+                "groupB": resolve_level_code(group_by, group_b),
             },
             mode=mode,
             name_for_ui=f"T-test: {public_label(variable)}",
@@ -226,8 +227,8 @@ class PipelineAlgorithmsMixin:
     ) -> Result:
         parameters: dict[str, Any] = {
             "alt_hypothesis": alt_hypothesis,
-            "groupA": group_a,
-            "groupB": group_b,
+            "groupA": resolve_level_code(group_by, group_a),
+            "groupB": resolve_level_code(group_by, group_b),
         }
         if num_bins is not None:
             parameters["num_bins"] = num_bins
@@ -294,6 +295,7 @@ class PipelineAlgorithmsMixin:
         positive_class: Any,
         mode: str = "transient",
     ) -> ModelResult:
+        positive_class = resolve_level_code(y, positive_class)
         return self._execute_algorithm(
             "logistic_regression",
             algorithm_x=list(x),
@@ -315,6 +317,7 @@ class PipelineAlgorithmsMixin:
         n_splits: int = 5,
         mode: str = "transient",
     ) -> Result:
+        positive_class = resolve_level_code(y, positive_class)
         return self._execute_algorithm(
             "logistic_regression_cv",
             algorithm_x=list(x),
@@ -369,7 +372,7 @@ class PipelineAlgorithmsMixin:
         x = [event_var, *covariates]
         parameters: dict[str, Any] = {"event_var": code(event_var)}
         if positive_class is not None:
-            parameters["positive_class"] = positive_class
+            parameters["positive_class"] = resolve_level_code(event_var, positive_class)
         return self._execute_algorithm(
             "cox_regression_classical",
             algorithm_x=x,
@@ -396,7 +399,7 @@ class PipelineAlgorithmsMixin:
             "time_grid_strategy": time_grid_strategy,
         }
         if positive_class is not None:
-            parameters["positive_class"] = positive_class
+            parameters["positive_class"] = resolve_level_code(event_var, positive_class)
         if n_time_bins is not None:
             parameters["n_time_bins"] = n_time_bins
         return self._execute_algorithm(
@@ -441,7 +444,7 @@ class PipelineAlgorithmsMixin:
             algorithm_x=x,
             algorithm_y=[outcome],
             parameters={
-                "positive_class": positive_class,
+                "positive_class": resolve_level_code(outcome, positive_class),
                 "grouping_var": [code(item) for item in grouping_var],
             },
             mode=mode,
@@ -464,7 +467,7 @@ class PipelineAlgorithmsMixin:
             algorithm_y=[outcome],
             parameters={
                 "grouping_var": [code(item) for item in grouping_var],
-                "category_order": list(category_order),
+                "category_order": [resolve_level_code(outcome, item) for item in category_order],
             },
             mode=mode,
             name_for_ui=f"GLMM ordinal: {public_label(outcome)}",

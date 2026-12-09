@@ -17,7 +17,7 @@ MOCK_DATA_MODELS = [
                 "label": "Clinical",
                 "variables": [
                     {"code": "age", "label": "Age", "type": "continuous"},
-                    {"code": "sex", "label": "Sex", "type": "nominal", "enumerations": {"M": "Male", "F": "Female"}},
+                    {"code": "sex", "label": "Sex", "type": "nominal", "enumerations": [{"code": "1", "label": "Male"}, {"code": "0", "label": "Female"}]},
                 ],
                 "groups": [
                     {"code": "cognitive", "label": "Cognitive", "variables": [{"code": "mmse", "label": "MMSE", "type": "discrete"}]}

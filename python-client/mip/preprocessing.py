@@ -8,6 +8,7 @@ from typing import Mapping
 from .derived import DerivedVariable
 from .labels import internal_code
 from .labels import public_label
+from .labels import resolve_level_code
 from .labels import sanitize_mapping_keys
 from .results import Result
 
@@ -105,6 +106,21 @@ class LongitudinalTransformer(PreprocessingStep):
             visit1=visit1,
             visit2=visit2,
             strategies=_serialize_mapping(self._strategies),
+        )
+
+    def with_resolved_visits(self, visit_variable: Any) -> "LongitudinalTransformer":
+        """Copy of this step whose visit levels are backend codes when the
+        visitid variable resolves them; `self` when nothing changes. Exaflow
+        compares visit1/visit2 against the visitid enumeration codes as text,
+        so labels become their string codes on the wire only."""
+        visit1 = resolve_level_code(visit_variable, self.visit1)
+        visit2 = resolve_level_code(visit_variable, self.visit2)
+        if (visit1, visit2) == (self.visit1, self.visit2):
+            return self
+        return LongitudinalTransformer(
+            visit1=visit1,
+            visit2=visit2,
+            strategies=self._strategies,
         )
 
     def user_summary(self) -> dict[str, Any]:
