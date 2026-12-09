@@ -1,52 +1,46 @@
 # mip-analysis-client
 
-Python client for MIP federated analysis via platform-backend analyses.
-The distribution is `mip-analysis-client`; the import name is `mip`.
+Run federated analyses on the Medical Informatics Platform (MIP) from your own
+computer or server.
 
-This directory is a self-contained package: it never imports or reads files
-from the rest of mip-jupyter, so it can be released (and later moved) on its
-own. Tests that check the notebook workspace live in `dev/`.
+## Quickstart
 
-## Install
-
-```bash
-python3 -m pip install "mip-analysis-client[notebook]==<version>"
-```
-
-Use `0.3.1` or a later mip-jupyter release tag as `<version>` when installing
-from [PyPI](https://pypi.org/project/mip-analysis-client/).
-Drop `[notebook]` outside Jupyter.
-
-For development, `uv sync --extra dev` at the repository root installs this
-client editable. To work on the client alone, from this directory:
+Create an access token in your MIP portal account. Replace `mip.example.org`
+with your portal's address and paste the token when `mip login` prompts you.
 
 ```bash
-uv sync --extra dev --extra notebook
+python -m pip install mip-analysis-client
+mip login --token https://mip.example.org
+mip catalog
 ```
 
-## Configure
+`mip catalog` lists the data models you can access.
+To pin a specific version, use a requirement such as `mip-analysis-client==0.3.1`.
+For browser sign-in and unattended scripts, see the
+[local setup guide](https://github.com/Medical-Informatics-Platform/mip-jupyter/blob/master/docs/user/remote-access.md).
 
-`mip.Client.from_env()` reads `PLATFORM_BACKEND_URL` (for example
-`https://<host>/services`) and `MIP_TOKEN`.
+## Use it from Python
 
-From your own computer, run `mip login https://<host>` to sign in in your browser
-(Keycloak device flow), or `mip login --token https://<host>` with a token from the
-portal's account page. `MIP_API_TOKEN` (with `MIP_URL`) is a last resort for programs
-that cannot run `mip login --token`; it is imported into the saved sign-in on first
-use (a `mip login` sign-in is never replaced), and must never go into `.env` files,
-notebooks or repositories. The portal is
-remembered, so `Client.from_env()` needs no settings afterwards. The client renews
-access by itself;
-`mip logout` signs out. See
-[Use MIP from your own computer](https://github.com/Medical-Informatics-Platform/mip-jupyter/blob/master/docs/user/remote-access.md).
+Import the client as `mip`. `Client.from_env()` reuses the sign-in saved by
+`mip login`. This example lists the data models from a Python script.
 
-## `mip` command for AI assistants
+```python
+from mip import Client
 
-`mip guide`, `mip env-status`, `mip catalog`, `mip data-model LABEL`,
-`mip search-variables LABEL TEXT` and `mip algorithms` print compact JSON for AI
-assistants. `mip agent init` writes an `AGENTS.md` that routes an assistant to
-them. The guide pages ship in `mip/agent_docs/`; the code is in `mip/agent.py` and
-`mip/cli.py`.
+client = Client.from_env()
+for model in client.catalog().data_models():
+    print(model.name)
+```
+
+## Explore from the terminal
+
+Run `mip --help` to list commands. Use `mip env-status` to check your connection
+settings, `mip data-model LABEL` to inspect a model, `mip search-variables LABEL TEXT`
+to find variables, and `mip algorithms` to see which algorithms are available.
+Run `mip logout` to sign out.
+
+For AI-assisted workflows, `mip guide` opens the bundled guide and `mip agent init`
+writes setup instructions into your working folder.
 
 ## API overview
 
@@ -74,31 +68,3 @@ with_clusters.chi_square_test(x=creator.variable, y=diagnosis)
 
 The pipeline that uses the column must have the same data model, datasets, and
 filters as the K-means run; otherwise the engine rejects the request.
-
-## Removed old API
-
-The MVP is a strict replacement. Legacy notebook APIs such as `configure`, `Context`, namespace `Analysis`, and `ResultTable` are no longer part of this package.
-
-## Test
-
-From this directory:
-
-```bash
-uv run pytest -q
-uv run python verify_script.py
-```
-
-- Tests use `unittest` + `unittest.mock`, patching `requests.Session`; no live HTTP.
-- Add a regression test with every behavior fix.
-- When the public API changes, update [expected_library.md](expected_library.md),
-  `docs/user/api-reference.md`, and `python-client/mip/agent_docs/wiki/03-mip-client-api.md` together.
-
-## Release
-
-The client ships with every mip-jupyter release, at the release's version.
-
-1. Before the release, set `version` in `pyproject.toml` to the release tag
-   (for example `0.3.1`), then run `uv lock` at the repository root, and commit.
-2. Publish the GitHub release. The release workflow fails if the tag and
-   `version` disagree, and otherwise publishes the wheel and sdist to PyPI with
-   trusted publishing (no token). Pre-releases ship images only.
