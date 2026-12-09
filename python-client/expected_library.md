@@ -1,6 +1,6 @@
-# mip-client API contract
+# mip-analysis-client API contract
 
-Contract for the `mip` library (distribution `mip-client`), used from Jupyter notebooks, including the hosted mip-jupyter images.
+Contract for the `mip` library (distribution `mip-analysis-client`), used from Jupyter notebooks, including the hosted mip-jupyter images.
 
 ## Design Rules
 

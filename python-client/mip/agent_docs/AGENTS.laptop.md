@@ -1,7 +1,7 @@
 # MIP analysis workspace — agent instructions
 
 This folder analyses data on a MIP federation with the `mip` Python client
-(`pip install mip-client`). Data never leaves the federation: every result is an
+(`pip install mip-analysis-client`). Data never leaves the federation: every result is an
 aggregate computed there.
 
 ## Before writing analysis code

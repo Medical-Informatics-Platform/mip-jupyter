@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11.5, <3.13"
 resolution-markers = [
     "python_full_version >= '3.12' and sys_platform == 'win32'",
@@ -1643,8 +1643,8 @@ wheels = [
 ]
 
 [[package]]
-name = "mip-client"
-version = "0.3.0"
+name = "mip-analysis-client"
+version = "0.3.1"
 source = { editable = "python-client" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -1685,7 +1685,7 @@ dependencies = [
     { name = "ipykernel" },
     { name = "jupyter-ai" },
     { name = "jupyterlab" },
-    { name = "mip-client", extra = ["notebook"] },
+    { name = "mip-analysis-client", extra = ["notebook"] },
     { name = "nbconvert" },
     { name = "notebook" },
 ]
@@ -1701,7 +1701,7 @@ requires-dist = [
     { name = "ipykernel", specifier = ">=6.0.0,<8.0.0" },
     { name = "jupyter-ai", specifier = ">=3,<4" },
     { name = "jupyterlab", specifier = ">=4.6.4,<4.7" },
-    { name = "mip-client", extras = ["notebook"], editable = "python-client" },
+    { name = "mip-analysis-client", extras = ["notebook"], editable = "python-client" },
     { name = "nbconvert", specifier = ">=7.17.2,<8.0.0" },
     { name = "notebook", specifier = ">=7.6.3,<8.0.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.1.1,<10.0.0" },

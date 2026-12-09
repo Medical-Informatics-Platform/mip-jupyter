@@ -7,7 +7,7 @@ client then renews its access by itself, for up to 6 months.
 ## 1. Install the client
 
 ```bash
-pip install mip-client
+python -m pip install mip-analysis-client
 ```
 
 ## 2. Sign in, one of two ways

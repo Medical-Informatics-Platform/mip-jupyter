@@ -1,6 +1,6 @@
 [project]
-name = "mip-client"
-version = "0.3.0"
+name = "mip-analysis-client"
+version = "0.3.1"
 description = "Python client for MIP federated analysis through platform-backend"
 authors = [{ name = "Konstantinos Filippopolitis" }]
 readme = "README.md"
@@ -32,6 +32,6 @@ build-backend = "hatchling.build"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
-# Distribution is mip-client; the import name stays `mip`.
+# The mip-analysis-client distribution provides the `mip` import.
 [tool.hatch.build.targets.wheel]
 packages = ["mip"]

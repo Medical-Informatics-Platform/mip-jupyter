@@ -13,7 +13,7 @@ mip-jupyter/
       Dockerfile            # JupyterHub image
       jupyterhub_config.py
 
-  python-client/            # mip-client package (import `mip`), self-contained
+  python-client/            # mip-analysis-client package (import `mip`), self-contained
     mip/                    # Installed as package in production images
       agent_docs/           # Agent wiki, shipped in the wheel and to /opt/mip-agent-docs/
     tests/
