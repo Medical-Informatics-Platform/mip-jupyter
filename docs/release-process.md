@@ -2,7 +2,7 @@
 
 ## Versioning
 
-- `python-client/` (`mip-analysis-client` package, import `mip`) is released with every release, at the release's version: set `version` in `python-client/pyproject.toml` to the release tag and run `uv lock` before publishing (see `python-client/README.md`). Pre-releases ship images only.
+- The `mip-analysis-client` distribution in `python-client/` uses the mip-jupyter release version. Set `version` in `python-client/pyproject.toml` to the release tag, run `uv lock` from the repository root, and commit both files before publishing. The workflow checks the tag against the package version before building. Pre-releases ship images only.
 - Container images are tagged separately (for example `hbpmip/mip-jupyter:dev`).
 
 ## Build checklist

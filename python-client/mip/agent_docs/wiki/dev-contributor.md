@@ -35,6 +35,18 @@ uv run pytest dev python-client/tests -q
 uv run python python-client/verify_script.py
 ```
 
+Run the client tests from `python-client/` with both extras installed. The
+notebook extra supplies the plotting dependencies used in the test suite.
+
+```bash
+uv sync --extra dev --extra notebook
+uv run pytest -q
+uv run python verify_script.py
+```
+
+For notebook widgets and plotting in a standalone installation, use
+`python3 -m pip install "mip-analysis-client[notebook]"`.
+
 Discover data models before creating an `AnalysisSet`:
 
 ```python
@@ -51,8 +63,8 @@ client.catalog().data_model("code", version="x.y")
 ## Testing guidelines
 
 - Files: `test_*.py`; methods: `test_<behavior>`
-- No live HTTP in tests
-- Client testing rules: `python-client/README.md`
+- Mock HTTP calls with `unittest.mock`, including `requests.Session`. Keep tests free of live HTTP calls.
+- Add a regression test with every behavior fix.
 - `python-client/` must not import or read anything outside itself
 
 ## Commit and PR guidelines
