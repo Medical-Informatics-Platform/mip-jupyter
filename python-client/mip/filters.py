@@ -4,10 +4,19 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass
+from decimal import Decimal
+from decimal import InvalidOperation
+from math import isfinite
 from typing import Any
 
 from .exceptions import UnsupportedOperationError
 from .labels import internal_code
+
+# Int conversion stays inside the 64-bit range: exaflow binds filter values to
+# integer columns, and a huge declared code must not expand into a giant
+# integer (Python raises past its integer-string digit limit).
+_BACKEND_INT_MAX = Decimal(2**63 - 1)
+_BACKEND_INT_MIN = Decimal(-(2**63))
 
 _OPERATOR_MAP = {
     "==": "equal",
@@ -157,13 +166,14 @@ class F:
         return self._rule("ends_with", value)
 
     def _rule(self, operator: str, value: Any) -> FilterExpression:
+        serialized = self._serialize_value(value)
         return FilterExpression(
             {
                 "id": self.field,
                 "field": self.field,
                 "operator": _OPERATOR_MAP.get(operator, operator),
-                "value": self._serialize_value(value),
-                "type": _value_type(value),
+                "value": serialized,
+                "type": _value_type(serialized),
             }
         )
 
@@ -173,11 +183,72 @@ class F:
         return self._serialize_scalar(value)
 
     def _serialize_scalar(self, value: Any) -> Any:
+        if isinstance(value, bool):
+            # Exaflow type-checks categorical filter values against int/str and
+            # rejects booleans; keep them so validation still rejects them rather
+            # than silently reinterpreting True as a level code.
+            return value
+        if value is None:
+            # Exaflow's null operators only accept JSON null; a null check must
+            # never resolve through an enumeration (a blank declared code would
+            # otherwise turn it into an empty-string value).
+            return None
         if hasattr(self._variable, "enumeration_code_for"):
             mapped = self._variable.enumeration_code_for(value)
             if mapped is not None:
-                return mapped
+                return self._as_backend_level(mapped)
         return value
+
+    def _as_backend_level(self, code_text: str) -> Any:
+        """Exaflow type-checks a rule value against the column: integer-coded
+        categorical columns (visitid included) and numerical columns (discrete,
+        continuous) take JSON numbers; text-coded columns take strings.
+        Exaflow's FLOAT accepts ints, so integer conversion is tried first."""
+        if hasattr(self._variable, "is_integer_coded") and self._variable.is_integer_coded():
+            try:
+                return int(code_text)
+            except (TypeError, ValueError):
+                return code_text
+        if hasattr(self._variable, "is_numerical") and self._variable.is_numerical():
+            try:
+                return int(code_text)
+            except (TypeError, ValueError):
+                pass
+            try:
+                number = float(code_text)
+            except (TypeError, ValueError):
+                return code_text
+            if not isfinite(number):
+                # "inf"/"nan" codes are not filter values; send the declared
+                # text so exaflow rejects it loudly instead of emitting a
+                # non-JSON number.
+                return code_text
+            variable_type = getattr(self._variable, "_type", None)
+            if callable(variable_type) and variable_type() == "discrete":
+                integral = _integral_code_value(code_text)
+                if integral is not None and _BACKEND_INT_MIN <= integral <= _BACKEND_INT_MAX:
+                    # Discrete columns are INTEGER in exaflow, so an integral
+                    # code declared as "1.0" must go out as a JSON integer
+                    # within the supported range. Fractional or out-of-range
+                    # codes stay numbers and are rejected loudly (never
+                    # rounded, never expanded into huge integers).
+                    return int(integral)
+            return number
+        return code_text
+
+
+def _integral_code_value(code_text: str) -> Decimal | None:
+    """The finite Decimal of a code text when it represents an exact integer,
+    else None. Integrality is judged from the original text: float conversion
+    can mask a fractional code (`float("1.0000000000000001") == 1.0`), which
+    would slip a wrong integer past exaflow's integer-column check."""
+    try:
+        value = Decimal(code_text)
+        if value.is_finite() and value == value.to_integral_value():
+            return value
+    except (InvalidOperation, OverflowError, ValueError):
+        pass
+    return None
 
 
 def _value_type(value: Any) -> str:

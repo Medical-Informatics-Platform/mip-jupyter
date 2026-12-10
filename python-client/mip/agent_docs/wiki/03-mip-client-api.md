@@ -25,11 +25,16 @@ dm.tree()  # collapsible HTML in notebooks; str(...) for ASCII
 dm.variables.to_frame()  # includes group_path / n_categories
 ```
 
+Catalog variable types `continuous` and `discrete` are numerical. `nominal`,
+`ordinal`, and `binary` are categorical. Missing types and legacy types such as
+`real`, `integer`, and `text` are unclassified. The client ignores the legacy
+`sql_type` and `is_categorical` fields.
+
 ## Filters and preprocessing
 
 ```python
 (F(age) >= 50) & F(mmse).is_not_null()
-F(diagnosis).isin(["Alzheimer's disease", "CN"])  # labels; codes often "1"/"0" in filters
+F(diagnosis).isin(["Alzheimer's disease", "CN"])  # labels or codes; levels go out as codes
 F(mmse).between(20, 26); expr1 | expr2; ~F(x).isin([...])
 
 MissingValuesHandler(strategies={age: "median", mmse: "mean"})
@@ -37,6 +42,16 @@ MissingValuesHandler(strategies={sex: "most_frequent"})  # categorical variables
 OutlierWinsorizer(strategies={mmse: "iqr"}, tails={mmse: "both"}, folds={mmse: 1.5})
 CategoricalColumnCreator(label="Cognitive profile", rules={...}, default_enumeration="Other")
 ```
+
+Filters and level parameters accept enumeration labels or codes; the client
+resolves them for the wire (an exact declared code wins first — codes that
+differ only in case are never folded into a sibling level — then labels).
+Filter values on integer-coded categorical variables (visitid included) and on
+numerical columns (discrete, continuous) go out as JSON numbers because
+exaflow type-checks them against the integer/float column; algorithm level
+parameters (`positive_class`, `group_a`/`group_b`, `category_order`,
+`visit1`/`visit2`) go out as string codes. Python booleans are not resolved —
+exaflow rejects boolean filter values.
 
 String-match ops (`contains` / `starts_with` / `ends_with`) may fail validation.
 Use `creator.variable` downstream.

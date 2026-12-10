@@ -21,6 +21,18 @@ dm.variables["Age"]
 dm.variables.search("MMSE")
 ```
 
+Catalog variables with type `continuous` or `discrete` appear in
+`dm.variables.numerical()`. Types `nominal`, `ordinal`, and `binary` appear in
+`dm.variables.categorical()`. Variables with missing types or legacy types such
+as `real`, `integer`, and `text` are excluded from both filtered lists. The
+client ignores the legacy `sql_type` and `is_categorical` fields.
+
+Both filtered lists require a migrated CDE catalog. The coordinated backend
+change ([platform-backend PR #65](https://github.com/Medical-Informatics-Platform/platform-backend/pull/65))
+serves the CDE `type` values only; against a catalog that still emits legacy
+`sql_type`/`is_categorical` metadata, both lists stay empty until the catalog
+is migrated.
+
 ## Discoverability
 
 Every notebook object exposes `.help()` — for example `dm.help()` or `pipeline.help()`. See [How to choose the right API call](how-to-choose.md) for a goal → method guide.

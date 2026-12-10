@@ -10,7 +10,10 @@ from typing import Sequence
 
 
 def normalize_label(text: Any) -> str:
-    return str(text or "").strip().casefold()
+    """Comparable form of a label or code; falsy levels such as 0 stay "0"."""
+    if text is None:
+        return ""
+    return str(text).strip().casefold()
 
 
 def slug_from_label(label: str) -> str:
@@ -45,6 +48,26 @@ def public_label(value: Any) -> str:
     return str(value)
 
 
+def _declared_code_text(item: Any) -> str:
+    """The declared code text as supplied: a DTO item's raw `code` or the
+    scalar item. Trimming is only for fallback comparisons — the backend
+    forwards DTO codes as supplied and exaflow binds filter strings verbatim,
+    so a matched code serializes as declared."""
+    if isinstance(item, Mapping) and item.get("code") is not None:
+        return str(item["code"])
+    return str(item)
+
+
+def _enumeration_entry(item: Any) -> tuple[str, str] | None:
+    """(code, label) of a backend {"code", "label"} enumeration item, else None."""
+    if isinstance(item, Mapping) and item.get("code") is not None:
+        code_text = str(item["code"]).strip()
+        label = item.get("label")
+        label_text = str(label).strip() if label is not None else ""
+        return code_text, label_text or code_text
+    return None
+
+
 def enumeration_labels(raw_enums: Any) -> list[str]:
     if isinstance(raw_enums, Mapping):
         labels: list[str] = []
@@ -53,24 +76,114 @@ def enumeration_labels(raw_enums: Any) -> list[str]:
             labels.append(text or str(key))
         return labels
     if isinstance(raw_enums, (list, tuple)):
-        return [str(item) for item in raw_enums]
+        labels: list[str] = []
+        for item in raw_enums:
+            entry = _enumeration_entry(item)
+            labels.append(entry[1] if entry is not None else str(item))
+        return labels
+    return []
+
+
+def enumeration_codes(raw_enums: Any) -> list[str]:
+    """The declared level codes of the enumerations, in declaration order."""
+    if isinstance(raw_enums, Mapping):
+        return [str(code) for code in raw_enums]
+    if isinstance(raw_enums, (list, tuple)):
+        codes: list[str] = []
+        for item in raw_enums:
+            entry = _enumeration_entry(item)
+            codes.append(entry[0] if entry is not None else str(item))
+        return codes
     return []
 
 
 def enumeration_code_for_label(raw_enums: Any, label: Any) -> str | None:
+    """The code whose declared code or label matches, in order of specificity:
+    the original input against the raw declared codes, then a declared code
+    equal to the trimmed input, then trimmed declared codes, then
+    case-insensitive codes, then labels. Declared codes are matched and
+    returned as supplied (exaflow binds filter strings verbatim); trimming and
+    case-folding only ever serve the fallback passes, so an exact code is
+    never re-selected into a sibling level (legacy text codes such as `BL`,
+    `bl` and ` bl ` can coexist) and a level named like another entry's code
+    never shadows it."""
     needle = normalize_label(label)
+    if isinstance(label, str):
+        exact = label
+        literal = label.strip()
+    elif isinstance(label, (int, float)) and not isinstance(label, bool):
+        # A bare numeric input is compared in its string form in the exact
+        # pass, so a bare declared code wins over a padded sibling (" 1 "
+        # declared before "1"); numeric inputs carry no padding, so the
+        # trimmed fallback passes stay string-only.
+        exact = str(label)
+        literal = None
+    else:
+        exact = None
+        literal = None
     if isinstance(raw_enums, Mapping):
-        for key, value in raw_enums.items():
+        if exact is not None:
+            for key in raw_enums:
+                if str(key) == exact:
+                    return str(key)
+        if literal is not None:
+            for key in raw_enums:
+                if str(key) == literal:
+                    return str(key)
+            for key in raw_enums:
+                if str(key).strip() == literal:
+                    return str(key)
+        for key in raw_enums:
             if normalize_label(key) == needle:
                 return str(key)
+        for key, value in raw_enums.items():
             if normalize_label(value) == needle:
                 return str(key)
         return None
     if isinstance(raw_enums, (list, tuple)):
+        if exact is not None:
+            for item in raw_enums:
+                code_text = _declared_code_text(item)
+                if code_text == exact:
+                    return code_text
+        if literal is not None:
+            # A declared code equal to the trimmed input wins before trimmed
+            # declared codes are compared, so a padded input never silently
+            # re-selects a padded sibling row.
+            for item in raw_enums:
+                code_text = _declared_code_text(item)
+                if code_text == literal:
+                    return code_text
+            for item in raw_enums:
+                code_text = _declared_code_text(item)
+                if code_text.strip() == literal:
+                    return code_text
         for item in raw_enums:
-            if normalize_label(item) == needle:
-                return str(item)
+            code_text = _declared_code_text(item)
+            if normalize_label(code_text) == needle:
+                return code_text
+        for item in raw_enums:
+            entry = _enumeration_entry(item)
+            if entry is not None and normalize_label(entry[1]) == needle:
+                return _declared_code_text(item)
     return None
+
+
+def resolve_level_code(variable: Any, value: Any) -> Any:
+    """Resolve one algorithm level (label or code) to the backend's text code.
+
+    Exaflow compares level parameters (groupA/groupB, positive_class,
+    category_order, visit1/visit2) against enumeration codes as text, so a
+    label becomes its code and an explicit code stays a string. Values that
+    match no declared level pass through unchanged.
+    """
+    if value is None:
+        return None
+    if hasattr(variable, "enumeration_code_for"):
+        mapped = variable.enumeration_code_for(value)
+        if mapped is not None:
+            return mapped
+    return internal_code(value)
 
 
 def lookup_by_label(items: Sequence[Any], label: str, *, kind: str = "item") -> Any:
@@ -132,7 +245,11 @@ def build_field_enumeration_lookups(variables: Iterable[Any]) -> dict[str, dict[
                 enum_map[str(key)] = label or str(key)
         elif isinstance(raw_enums, (list, tuple)):
             for item in raw_enums:
-                enum_map[str(item)] = str(item)
+                entry = _enumeration_entry(item)
+                if entry is not None:
+                    enum_map[entry[0]] = entry[1]
+                else:
+                    enum_map[str(item)] = str(item)
         if enum_map:
             lookups[field_code] = enum_map
     return lookups

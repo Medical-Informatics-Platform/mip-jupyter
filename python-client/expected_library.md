@@ -112,6 +112,12 @@ age.details()
 age.categories()  # e.g. ["Male", "Female"] not backend codes
 ```
 
+`Variable.is_numerical()` and `Variable.is_categorical()` use the CDE `type`
+field. `continuous` and `discrete` are numerical. `nominal`, `ordinal`, and
+`binary` are categorical. Both methods return `False` for missing types and
+legacy values such as `real`, `integer`, and `text`. The client ignores the
+legacy `sql_type` and `is_categorical` fields.
+
 ## Discoverability
 
 Notebook-facing objects expose `.help()` with useful methods and typical next steps. `.help()` returns a `HelpText` object with notebook-friendly `_repr_html_()` (no duplicate print + return output).

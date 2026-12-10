@@ -2,15 +2,24 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 from typing import Iterable
 from typing import Mapping
 
 from .display import HelpText
 from .labels import enumeration_code_for_label
+from .labels import enumeration_codes
 from .labels import enumeration_labels
 from .labels import lookup_by_label
 from .labels import normalize_label
+
+NUMERICAL_TYPES = frozenset({"continuous", "discrete"})
+CATEGORICAL_TYPES = frozenset({"nominal", "ordinal", "binary"})
+
+# Exaflow's integer-code pattern: binary 0/1, nominal and ordinal 1..K; leading
+# zeros are not integer codes there either, so the client must not coerce them.
+_INTEGER_CODE = re.compile(r"0|-?[1-9][0-9]*")
 
 
 class Variable:
@@ -78,25 +87,15 @@ class Variable:
             payload["description"] = description
         return payload
 
+    def _type(self) -> str:
+        raw = self._data.get("type")
+        return raw.strip().lower() if isinstance(raw, str) else ""
+
     def is_numerical(self) -> bool:
-        kind = str(self._data.get("type") or self._data.get("sql_type") or "").lower()
-        categorical = str(self._data.get("is_categorical") or "").lower()
-        return categorical not in {"true", "1", "yes"} and kind in {
-            "real",
-            "integer",
-            "int",
-            "float",
-            "double",
-            "numeric",
-            "number",
-        }
+        return self._type() in NUMERICAL_TYPES
 
     def is_categorical(self) -> bool:
-        categorical = str(self._data.get("is_categorical") or "").lower()
-        if categorical in {"true", "1", "yes"}:
-            return True
-        kind = str(self._data.get("type") or "").lower()
-        return kind in {"nominal", "categorical", "ordinal", "text", "string", "boolean", "bool"}
+        return self._type() in CATEGORICAL_TYPES
 
     def categories(self) -> list[str]:
         raw = self._data.get("enumerations") or self._data.get("enums") or []
@@ -105,6 +104,16 @@ class Variable:
     def enumeration_code_for(self, value: Any) -> str | None:
         raw = self._data.get("enumerations") or self._data.get("enums") or []
         return enumeration_code_for_label(raw, value)
+
+    def is_integer_coded(self) -> bool:
+        """Mirror exaflow's `is_integer_coded`: a categorical CDE whose declared
+        codes are all integers is stored as an integer column, so filter values
+        on it must go out as JSON integers."""
+        if self._type() not in CATEGORICAL_TYPES:
+            return False
+        raw = self._data.get("enumerations") or self._data.get("enums") or []
+        codes = enumeration_codes(raw)
+        return bool(codes) and all(_INTEGER_CODE.fullmatch(code) for code in codes)
 
     def summary(self) -> dict[str, Any]:
         payload: dict[str, Any] = {

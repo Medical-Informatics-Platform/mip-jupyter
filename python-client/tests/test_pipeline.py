@@ -30,6 +30,19 @@ def _dataset(code, label):
     return SimpleNamespace(_code=code, label=label)
 
 
+def _enum_var(code, enumerations, *, label=None, type="nominal"):
+    from mip.variables import Variable
+
+    return Variable(
+        {
+            "code": code,
+            "label": label or code,
+            "type": type,
+            "enumerations": list(enumerations),
+        }
+    )
+
+
 class TestPipeline(unittest.TestCase):
     def test_histogram_posts_transient_payload(self):
         transport = MagicMock()
@@ -134,6 +147,90 @@ class TestPipeline(unittest.TestCase):
                 "groupB": "CN",
             },
         )
+
+    def test_t_test_resolves_group_levels_to_backend_codes(self):
+        transport = MagicMock()
+        transport.post.return_value = {"status": "success", "result": {}}
+        dm = _dm(transport)
+        age = Var("age", label="Age")
+        diagnosis = _enum_var(
+            "diagnosis",
+            [{"code": "1", "label": "AD"}, {"code": "2", "label": "CN"}],
+        )
+        analysis_set = AnalysisSet(
+            data_model=dm,
+            datasets=[_dataset("adni", "ADNI")],
+            variables=[age, diagnosis],
+        )
+
+        Pipeline(analysis_set=analysis_set).t_test(
+            variable=age,
+            group_by=diagnosis,
+            group_a="AD",
+            group_b="2",
+        )
+
+        parameters = transport.post.call_args.args[1]["analysisRequest"]["algorithm"]["parameters"]
+        self.assertEqual(parameters["groupA"], "1")
+        self.assertEqual(parameters["groupB"], "2")
+
+    def test_logistic_regression_resolves_positive_class_to_backend_code(self):
+        transport = MagicMock()
+        transport.post.return_value = {
+            "status": "success",
+            "result": {"summary": {"feature_names": ["Intercept", "age"], "coefficients": [0.1, 0.5]}},
+        }
+        dm = _dm(transport)
+        age = Var("age", label="Age")
+        diagnosis = _enum_var(
+            "diagnosis",
+            [{"code": "1", "label": "AD"}, {"code": "2", "label": "CN"}],
+        )
+        analysis_set = AnalysisSet(
+            data_model=dm,
+            datasets=[_dataset("adni", "ADNI")],
+            variables=[age, diagnosis],
+        )
+
+        result = Pipeline(analysis_set=analysis_set).logistic_regression(
+            x=[age], y=diagnosis, positive_class="AD"
+        )
+
+        parameters = transport.post.call_args.args[1]["analysisRequest"]["algorithm"]["parameters"]
+        self.assertEqual(parameters["positive_class"], "1")
+        self.assertEqual(result.positive_class, "1")
+
+    def test_glmm_ordinal_resolves_category_order_to_backend_codes(self):
+        transport = MagicMock()
+        transport.post.return_value = {"status": "success", "result": {}}
+        dm = _dm(transport)
+        # Exaflow requires an ORDINAL outcome for glmm_ordinal, so the fixture
+        # must declare one or it pins an exaflow-invalid request.
+        outcome = _enum_var(
+            "outcome",
+            [{"code": "1", "label": "Low"}, {"code": "2", "label": "High"}],
+            type="ordinal",
+        )
+        covariate = Var("covariate", label="Covariate")
+        grouping = Var("group", label="Group")
+        analysis_set = AnalysisSet(
+            data_model=dm,
+            datasets=[_dataset("adni", "ADNI")],
+            variables=[outcome, covariate, grouping],
+        )
+
+        # Exaflow requires category_order to equal the order declared for the
+        # outcome, so the mixed label-and-code input has to resolve to the
+        # declared sequence ["1", "2"] rather than a reordered one.
+        Pipeline(analysis_set=analysis_set).glmm_ordinal(
+            outcome=outcome,
+            covariates=[covariate],
+            grouping_var=[grouping],
+            category_order=["Low", "2"],
+        )
+
+        parameters = transport.post.call_args.args[1]["analysisRequest"]["algorithm"]["parameters"]
+        self.assertEqual(parameters["category_order"], ["1", "2"])
 
     def test_pipeline_serializes_new_columns(self):
         transport = MagicMock()
@@ -269,6 +366,43 @@ class TestPipeline(unittest.TestCase):
         self.assertIn("age", variables)
         self.assertIn("mmse", variables)
 
+    def test_longitudinal_resolves_visit_labels_against_visitid_variable(self):
+        transport = MagicMock()
+        transport.post.return_value = {"status": "success", "result": {}}
+        visitid = _enum_var(
+            "visitid",
+            [{"code": "1", "label": "Baseline"}, {"code": "2", "label": "Follow-up"}],
+        )
+        dm = SimpleNamespace(
+            _code="dementia", label="Dementia", version="0.1", _transport=transport, variables=[visitid]
+        )
+        dm.internal_name = lambda: "dementia:0.1"
+        age = Var("age", label="Age")
+        mmse = Var("mmse", label="MMSE")
+        analysis_set = AnalysisSet(
+            data_model=dm,
+            datasets=[_dataset("adni", "ADNI")],
+            variables=[age, mmse],
+        )
+        transformer = LongitudinalTransformer(
+            visit1="Baseline",
+            visit2="2",
+            strategies={age: "diff", mmse: "second"},
+        )
+
+        Pipeline(analysis_set=analysis_set, longitudinal=transformer).paired_t_test(
+            measurement_1=age, measurement_2=mmse
+        )
+
+        analysis = transport.post.call_args.args[1]["analysisRequest"]
+        step = analysis["preprocessing"][0]
+        self.assertEqual(step["name"], "longitudinal_transformer")
+        self.assertEqual(step["parameters"]["visit1"], "1")
+        self.assertEqual(step["parameters"]["visit2"], "2")
+        # The user-facing summary keeps the original labels; resolution only
+        # applies to the wire payload.
+        self.assertEqual(transformer.visit1, "Baseline")
+        self.assertEqual(transformer.user_summary()["visit1"], "Baseline")
 
     def test_kmeans_sends_manual_selection_parameters(self):
         transport = MagicMock()

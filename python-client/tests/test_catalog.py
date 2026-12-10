@@ -16,11 +16,11 @@ MOCK_DATA_MODELS = [
                 "code": "clinical",
                 "label": "Clinical",
                 "variables": [
-                    {"code": "age", "label": "Age", "type": "real"},
-                    {"code": "sex", "label": "Sex", "type": "nominal", "enumerations": {"M": "Male", "F": "Female"}},
+                    {"code": "age", "label": "Age", "type": "continuous"},
+                    {"code": "sex", "label": "Sex", "type": "nominal", "enumerations": [{"code": "1", "label": "Male"}, {"code": "0", "label": "Female"}]},
                 ],
                 "groups": [
-                    {"code": "cognitive", "label": "Cognitive", "variables": [{"code": "mmse", "label": "MMSE", "type": "integer"}]}
+                    {"code": "cognitive", "label": "Cognitive", "variables": [{"code": "mmse", "label": "MMSE", "type": "discrete"}]}
                 ],
             }
         ],
@@ -45,6 +45,78 @@ class TestCatalog(unittest.TestCase):
         self.assertEqual(dm.variables["Sex"].categories(), ["Male", "Female"])
         self.assertEqual(dm.datasets["ADNI"].variables()[0].label, "Age")
         self.assertTrue(dm.datasets["ADNI"].has_variable(dm.variables["MMSE"]))
+
+    def test_variable_kind_follows_cde_type(self):
+        from mip.variables import Variable
+
+        for cde_type in ["continuous", "discrete"]:
+            variable = Variable({"code": "v", "type": cde_type})
+            self.assertTrue(variable.is_numerical())
+            self.assertFalse(variable.is_categorical())
+        for cde_type in ["nominal", "ordinal", "binary"]:
+            variable = Variable({"code": "v", "type": cde_type})
+            self.assertTrue(variable.is_categorical())
+            self.assertFalse(variable.is_numerical())
+        legacy = Variable({"code": "v", "type": "real", "sql_type": "real", "is_categorical": "false"})
+        self.assertFalse(legacy.is_numerical())
+        self.assertFalse(legacy.is_categorical())
+
+        sql_type_only = Variable({"code": "v", "sql_type": "continuous"})
+        self.assertFalse(sql_type_only.is_numerical())
+        self.assertFalse(sql_type_only.is_categorical())
+
+        conflicting_flag = Variable({"code": "v", "type": "continuous", "is_categorical": "true"})
+        self.assertTrue(conflicting_flag.is_numerical())
+        self.assertFalse(conflicting_flag.is_categorical())
+
+    def test_variable_kind_edge_cases(self):
+        from mip.variables import Variable
+
+        untyped = Variable({"code": "v"})
+        self.assertFalse(untyped.is_numerical())
+        self.assertFalse(untyped.is_categorical())
+        none_type = Variable({"code": "v", "type": None})
+        self.assertFalse(none_type.is_numerical())
+        self.assertFalse(none_type.is_categorical())
+        non_string = Variable({"code": "v", "type": 1})
+        self.assertFalse(non_string.is_numerical())
+        self.assertFalse(non_string.is_categorical())
+
+        mixed_case = Variable({"code": "v", "type": "Continuous"})
+        self.assertTrue(mixed_case.is_numerical())
+        self.assertFalse(mixed_case.is_categorical())
+        padded = Variable({"code": "v", "type": " NOMINAL "})
+        self.assertTrue(padded.is_categorical())
+        self.assertFalse(padded.is_numerical())
+
+        for legacy_type in ["integer", "text", "boolean"]:
+            legacy = Variable({"code": "v", "type": legacy_type})
+            self.assertFalse(legacy.is_numerical())
+            self.assertFalse(legacy.is_categorical())
+
+        legacy_conflicting = Variable({"code": "v", "type": "real", "is_categorical": "true"})
+        self.assertFalse(legacy_conflicting.is_numerical())
+        self.assertFalse(legacy_conflicting.is_categorical())
+
+    def test_variable_collection_filters_by_cde_type(self):
+        from mip.variables import VariableCollection
+
+        variables = VariableCollection(
+            [
+                {"code": "age", "label": "Age", "type": "continuous"},
+                {"code": "mmse", "label": "MMSE", "type": "discrete"},
+                {"code": "padded", "label": "Padded", "type": " Continuous "},
+                {"code": "sex", "label": "Sex", "type": "nominal"},
+                {"code": "status", "label": "Status", "type": "binary"},
+                {"code": "grade", "label": "Grade", "type": "ordinal"},
+                {"code": "note", "label": "Note", "type": "text"},
+                {"code": "flagged", "label": "Flagged", "type": "real", "is_categorical": "true"},
+                {"code": "anonymous", "label": "Anonymous"},
+            ]
+        )
+
+        self.assertEqual([item.label for item in variables.numerical()], ["Age", "MMSE", "Padded"])
+        self.assertEqual([item.label for item in variables.categorical()], ["Sex", "Status", "Grade"])
 
     def test_search_methods_return_native_lists(self):
         transport = MagicMock()
