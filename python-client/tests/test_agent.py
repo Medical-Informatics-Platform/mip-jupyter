@@ -183,6 +183,41 @@ class TestMetadataSummaries(unittest.TestCase):
 
 
 class TestCli(unittest.TestCase):
+    RESULT = {"ok": True, "content": "Sign in → open the catalog (Café)"}
+
+    def _print_result(self, out):
+        with patch.object(cli, "run", return_value=self.RESULT), contextlib.redirect_stdout(out):
+            self.assertEqual(cli.main(["guide"]), 0)
+
+    def test_output_keeps_non_ascii_text_on_a_utf8_stdout(self):
+        out = io.StringIO()
+        self._print_result(out)
+        self.assertIn(self.RESULT["content"], out.getvalue())
+        for encoding in ("utf-8", "UTF8", "cp65001"):
+            with self.subTest(encoding=encoding):
+                raw = io.BytesIO()
+                out = io.TextIOWrapper(raw, encoding=encoding)
+                self._print_result(out)
+                out.flush()
+                self.assertIn(self.RESULT["content"], raw.getvalue().decode("utf-8"))
+
+    def test_output_is_ascii_json_on_a_non_utf8_stdout(self):
+        # Redirected output on Windows uses the ANSI code page, e.g. cp1252, which has no "→".
+        raw = io.BytesIO()
+        out = io.TextIOWrapper(raw, encoding="cp1252")
+        self._print_result(out)
+        out.flush()
+        self.assertEqual(json.loads(raw.getvalue().decode("ascii")), self.RESULT)
+
+    def test_output_is_ascii_json_when_the_stdout_encoding_is_unknown(self):
+        class _Stream(io.StringIO):
+            encoding = "x-unknown"
+
+        out = _Stream()
+        self._print_result(out)
+        self.assertTrue(out.getvalue().isascii())
+        self.assertEqual(json.loads(out.getvalue()), self.RESULT)
+
     def test_guide_without_page_lists_pages(self):
         code, result = _run_cli("guide")
         self.assertEqual(code, 0)
