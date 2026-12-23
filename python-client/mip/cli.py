@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import codecs
 import getpass
 import json
 import os
@@ -150,7 +151,14 @@ def main(argv: list[str] | None = None) -> int:
         result = run(_parser().parse_args(argv))
     except ValueError as exc:
         result = {"ok": False, "error": str(exc)}
-    print(json.dumps(result, indent=2, ensure_ascii=False))
+    # A stdout that is not UTF-8 (e.g. redirected output on Windows, which uses the ANSI code
+    # page) gets ASCII-only JSON, so that every character can be written.
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    try:
+        ascii_only = codecs.lookup(encoding).name != "utf-8"
+    except (LookupError, TypeError):
+        ascii_only = True
+    print(json.dumps(result, indent=2, ensure_ascii=ascii_only))
     return 0 if result.get("ok") else 1
 
 
