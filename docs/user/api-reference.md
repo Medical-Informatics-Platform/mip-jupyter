@@ -62,7 +62,7 @@ Use `creator.variable` for the derived column in downstream algorithms.
 
 ## Pipeline algorithms
 
-**30** typed methods. See [Pipeline algorithms (agent wiki)](../llm/wiki/07-pipeline-algorithms.md) or run `examples/algorithm_examples.py` (local runs need a mip-examples checkout in `workspace/examples/`).
+**31** typed methods. Call `pipeline.available_algorithms()` to list them, or run `examples/algorithm_examples.py` (optional external examples from `Medical-Informatics-Platform/mip-examples`; clone into `workspace/examples/` for local runs).
 
 ```python
 pipeline.available_algorithms()

@@ -1,14 +1,8 @@
 # Analysis Workflow
 
-**Read when:** Build or extend a federated analysis notebook.
+**Read when:** Building an analysis pipeline, ordering steps, or choosing transient vs persisted runs.
 
-**Skip if:** Env only (`05`) or MCP edits only (`04`).
-
-## Pattern
-
-```text
-Connect → Discover → Select → Transform → Analyze
-```
+Fixed execution order: `AnalysisSet` → filter → `longitudinal` → `handle_missing` → `outlier_handling` → `new_columns` → algorithm.
 
 ```python
 import mip
@@ -20,47 +14,41 @@ from mip.preprocessing import (
 )
 
 client = mip.Client.from_env()
-dm = client.catalog().data_model("Dementia")
+dm = client.catalog().data_model("Dementia", version="0.1")
 dataset = dm.datasets["ADNI"]
 age, mmse = dm.variables["Age"], dm.variables["MMSE"]
 
-analysis_set = mip.AnalysisSet(
-    data_model=dm, datasets=[dataset], variables=[age, mmse]
-)
-filters = (F(age) >= 50) & F(mmse).is_not_null()
-missing = MissingValuesHandler(strategies={mmse: "mean"})
-outliers = OutlierWinsorizer(
-    strategies={mmse: "iqr"}, tails={mmse: "both"}, folds={mmse: 1.5}
-)
 creator = CategoricalColumnCreator(
     label="Cognitive profile",
     rules={"Preserved": F(mmse) >= 27, "Impaired": F(mmse) < 20},
     default_enumeration="Unclassified",
 )
 pipeline = mip.Pipeline(
-    analysis_set=analysis_set,
-    filters=filters,
-    handle_missing=missing,
-    outlier_handling=outliers,
+    analysis_set=mip.AnalysisSet(
+        data_model=dm, datasets=[dataset], variables=[age, mmse]
+    ),
+    filters=(F(age) >= 50) & F(mmse).is_not_null(),
+    handle_missing=MissingValuesHandler(strategies={mmse: "mean"}),
+    outlier_handling=OutlierWinsorizer(
+        strategies={mmse: "iqr"}, tails={mmse: "both"}, folds={mmse: 1.5}
+    ),
     new_columns=[creator],
 )
-pipeline.describe()
-pipeline.histogram(variable=mmse, bins=20)
+pipeline.summary()
+pipeline.explain()
+desc = pipeline.describe()
 ```
 
-Order is fixed: `AnalysisSet` → filters → missing → outliers → new_columns → algorithm.
+## Local inspection vs backend execution
 
-Default run mode is transient; use persisted only when the user asks to keep the
-analysis. Inspect with `result.summary()` / `result.raw` / `result.payload`.
+- `pipeline.summary()` and `pipeline.explain()` are local previews (no backend call) showing effective missing handling, including automatic `"drop"` added for any unhandled K-means cluster variables.
+- `pipeline.describe()` runs a backend aggregate job for dataset coverage and stats.
+- Put creators in `new_columns=[creator]`; pass `creator.variable` to downstream algorithms.
+- Pass `longitudinal=LongitudinalTransformer(...)` when reshaping paired visits (requires `dataset`, `subjectid`, `visitid`).
 
-## Pitfalls
+## Transient vs persisted runs
 
-- `Client.from_env()`, not `Client()`; bracket access for datasets/variables
-- No `Pipeline.run()` — call typed algorithm methods
-- `new_columns=[creator]`; algorithms use `creator.variable`
-- Federated aggregates only — no raw row extraction
+- Default `mode="transient"` calls `/analyses/preview` without saving a run.
+- Use `mode="persisted"` only when asked to keep an analysis: it executes `/analyses/runs`, then saves metadata via `/analyses` and returns the saved object with its `result`.
 
-Algorithms + result keys: `07-pipeline-algorithms.md`. Stroke patterns:
-`recipes/stroke-analysis.md`. Example: `examples/FERES/feres_analysis.ipynb`.
-
-**Next file:** example notebook or `03-mip-client-api.md`.
+No `Pipeline.run()` exists—call typed algorithm calls directly. See `03-mip-client-api` and `07-pipeline-algorithms`.

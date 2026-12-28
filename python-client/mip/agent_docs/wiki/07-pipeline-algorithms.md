@@ -1,68 +1,39 @@
-# Pipeline Algorithms — Catalog and Examples
+# Pipeline Algorithms Catalog
 
-**Read when:** Which algorithms exist, how to call them, or a minimal runnable example.
+**Read when:** Picking an algorithm name, keyword arguments, backend mapping, or result keys.
 
-**Skip if:** Stroke inference rules alone are enough (`recipes/stroke-analysis.md`).
+## Methods
 
-## Catalog
+All **31** `Pipeline` methods (`PIPELINE_BACKEND_ALGORITHMS` in `catalog_registry.py`); backend name in parentheses when different. No `Pipeline.run()`; default `mode="transient"`.
 
-**31** typed `Pipeline` methods + **4** preprocessing builders. Registry:
-`python-client/mip/catalog_registry.py` (`PIPELINE_BACKEND_ALGORITHMS`).
+Availability: `pipeline.available_algorithms()` lists client wrappers; `client.algorithms().list()` queries live backend. Preprocessing (5 classes): `03-mip-client-api`.
 
-```python
-pipeline.available_algorithms()
-client.algorithms().list()
-pipeline.recommend_algorithms()
-```
+Descriptive (4): `describe()`, `histogram(variable, bins=, histogram_type=)`, `quartiles(variable=, num_bins=)`, `outlier_report(variables=, strategies=, tails=, folds=, additional_variables=)`.
 
-Full runnable script: `examples/algorithm_examples.py` (the `examples/` folder is
-not in this repo — it is cloned into your workspace under `examples/`; see
-`dev-contributor.md`).
+Tests (10):
+- `t_test(variable=, group_by=, group_a=, group_b=, alt_hypothesis=, alpha=)` (`ttest_independent`)
+- `one_sample_t_test(variable=, mu=, alt_hypothesis=, alpha=)` (`ttest_onesample`)
+- `paired_t_test(measurement_1=, measurement_2=, alt_hypothesis=, alpha=)` (`ttest_paired`)
+- `chi_square_test(x=, y=)` (`chi_squared`), `fisher_exact(x=, y=)`, `pearson_correlation(x=, y=, alpha=)` (default `alpha=0.95`)
+- `anova_oneway(group_by=, outcome=)`, `anova_twoway(factor_a=, factor_b=, outcome=, sstype=)`
+- `mann_whitney_u_test(variable=, group_by=, group_a=, group_b=, alt_hypothesis=, num_bins=)` (`binned_mann_whitney_u_test`), `standardized_mean_difference(variable=, group_by=)`
 
-Preprocessing: `MissingValuesHandler`, `OutlierWinsorizer`,
-`CategoricalColumnCreator`, `LongitudinalTransformer` (via `Pipeline(..., longitudinal=...)`).
+Regression & survival (6):
+- `linear_regression(x=, y=)`, `linear_regression_cv(x=, y=, n_splits=)`
+- `logistic_regression(x=, y=, positive_class=)`, `logistic_regression_cv(x=, y=, positive_class=, n_splits=)`
+- `cox_regression_classical(time=, event_var=, covariates=, positive_class=)`, `cox_regression_stacked(..., time_grid_strategy=, n_time_bins=)`
 
-Call typed methods directly — no `Pipeline.run()`. Default `mode="transient"`.
+Mixed (3): `lmm(outcome=, covariates=, grouping_var=)`, `glmm_binary(..., positive_class=)`, `glmm_ordinal(..., category_order=)`.
 
-| Pipeline method | Backend | Purpose |
-|-----------------|---------|---------|
-| `describe()` | `describe` | Summary stats / coverage |
-| `histogram(variable=..., bins=...)` | `histogram` | Binned counts |
-| `t_test(...)` | `ttest_independent` | Two-group comparison |
-| `one_sample_t_test(...)` | `ttest_onesample` | One-sample t-test |
-| `paired_t_test(...)` | `ttest_paired` | Paired measurements |
-| `chi_square_test(x=..., y=...)` | `chi_squared` | Categorical association |
-| `fisher_exact(x=..., y=...)` | `fisher_exact` | 2×2 exact test |
-| `pearson_correlation(x=..., y=...)` | `pearson_correlation` | Linear correlation |
-| `quartiles(variable=...)` | `quartiles` | Quartile summary |
-| `anova_oneway(...)` / `anova_twoway(...)` | `anova_*` | ANOVA |
-| `mann_whitney_u_test(...)` | `binned_mann_whitney_u_test` | Non-parametric two-group |
-| `standardized_mean_difference(...)` | `standardized_mean_difference` | Group effect size (Cohen's d) |
-| `outlier_report(...)` | `outlier_report` | Outlier bounds |
-| `linear_regression(...)` / `_cv(...)` | `linear_regression*` | OLS |
-| `logistic_regression(...)` / `_cv(...)` | `logistic_regression*` | Binary logistic |
-| `cox_regression_classical(...)` / `_stacked(...)` | `cox_regression_*` | Cox PH |
-| `lmm(...)` / `glmm_binary(...)` / `glmm_ordinal(...)` | `lmm` / `glmm_*` | Mixed models |
-| `linear_svm(...)` | `linear_svm` | Linear SVM |
-| `kmeans(...)` / `pca(...)` / `pca_with_transformation(...)` | `kmeans` / `pca*` | Clustering / PCA |
-| `naive_bayes_gaussian(...)` / `_categorical(...)` (+ `_cv`) | `naive_bayes_*` | Naive Bayes |
+ML & clustering (4): `linear_svm(features=, target=, gamma=, c=)`, `kmeans(features=, k_selection=, k=, k_min=, k_max=, maxiter=, tol=, init_method=, n_init=, random_state=)`, `pca(variables=)`, `pca_with_transformation(variables=, data_transformation=)`.
 
-Signatures: copy from `algorithm_examples.py`. Contributor registry updates:
-`dev-contributor.md` + `test_catalog_registry.py`.
+Naive Bayes (4): `naive_bayes_gaussian(features=, target=)`, `naive_bayes_gaussian_cv(..., n_splits=)`, `naive_bayes_categorical(features=, target=)`, `naive_bayes_categorical_cv(..., n_splits=)`.
 
-## Result keys (common)
+## Common result keys
 
-| Algorithm | Highlights |
-|-----------|------------|
-| Describe | `featurewise[].data.num_dtps`, `.mean`, `.std` |
-| Histogram | `bins`, `counts` |
-| T-test | `t_stat`, **`p`**, `mean_diff`, `cohens_d` |
-| Chi-square | `chi2`, **`p_value`**, `dof` |
-| Logistic | `summary.coefficients` / `pvalues` / `lower_ci` / `upper_ci` |
+- `describe`: `featurewise[].data.num_dtps`, `num_total`, `mean`, `std`
+- `histogram`: `bins`, `counts` | `t_test`: `t_stat`, `p`, `mean_diff`, `cohens_d`
+- `chi_square_test`: `chi2`, `p_value`, `dof` | `kmeans`: `k_selection`, `selected_k`, `clusters`
+- `logistic_regression`: `summary.coefficients`, `pvalues`, `lower_ci`, `upper_ci`
 
-Others: `summarize()` in `algorithm_examples.py`. Federated aggregates only; pass
-**creators** in `new_columns`; filter enums often codes (`"0"`/`"1"`). Stroke:
-check SSR coverage with `describe()` (`recipes/stroke-analysis` step 3) before
-inference-heavy scripts.
-
-**Next file:** `algorithm_examples.py` or `02-analysis-workflow.md`.
+Reference: `examples/algorithm_examples.py` (`mip-examples`).

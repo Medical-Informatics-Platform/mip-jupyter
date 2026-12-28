@@ -1,72 +1,59 @@
-# MIP Client API Cheat Sheet
+# MIP Client API
 
-**Read when:** API syntax for filters, preprocessing, pipeline, or results.
+**Read when:** Python API syntax for filtering, preprocessing builders, creators, or result objects.
 
-**Skip if:** `01` / `02` already covers it. Read [expected_library.md](../../../expected_library.md)
-only when this page is insufficient.
-
-## Rules
-
-Thin client over the MIP platform backend. Entry points: `Client`, `AnalysisSet`,
-`Pipeline`. Public identity is **label**. No `.table()` API.
+Entry points: `Client`, `AnalysisSet`, `Pipeline`. Public identity is **label**; no `.table()` API. Full repo contract: `python-client/expected_library.md` (only if this page is insufficient).
 
 ```python
-import mip
-from mip.filters import F
-from mip.preprocessing import CategoricalColumnCreator, MissingValuesHandler, OutlierWinsorizer
-
-client = mip.Client.from_env()
-dm = client.catalog().data_model("Dementia", version="0.1")  # version optional
-dm.datasets["ADNI"]; dm.variables["Age"]; dm.variables.search("MMSE")
+dm = client.catalog().data_model("<label>", version="<ver>")
+dm.datasets["ADNI"]
+dm.variables["Age"]
+dm.variables.search("MMSE")
 dm.select(datasets=["ADNI"], variables=["Age", "MMSE"])
-dm.help(); pipeline.help(); pipeline.recommend_algorithms()
-variable.details(); variable.categories()
-dm.tree()  # collapsible HTML in notebooks; str(...) for ASCII
-dm.variables.to_frame()  # includes group_path / n_categories
+dm.help()
+pipeline.help()
+pipeline.recommend_algorithms()
+variable.details()
+variable.categories()
+dm.tree()
+dm.variables.to_frame()
 ```
 
-## Filters and preprocessing
+## Filters
+
+Build composable filters with `F(variable)` (never raw strings):
 
 ```python
+from mip.filters import F
+
 (F(age) >= 50) & F(mmse).is_not_null()
-F(diagnosis).isin(["Alzheimer's disease", "CN"])  # labels; codes often "1"/"0" in filters
-F(mmse).between(20, 26); expr1 | expr2; ~F(x).isin([...])
-
-MissingValuesHandler(strategies={age: "median", mmse: "mean"})
-MissingValuesHandler(strategies={sex: "most_frequent"})  # categorical variables: fills with the most frequent value in each dataset; datasets can get different values
-OutlierWinsorizer(strategies={mmse: "iqr"}, tails={mmse: "both"}, folds={mmse: 1.5})
-CategoricalColumnCreator(label="Cognitive profile", rules={...}, default_enumeration="Other")
+F(diagnosis).isin(["Alzheimer's disease", "CN"])
+F(mmse).between(20, 26)
+expr1 | expr2
+~F(diagnosis).isin(["CN"])
 ```
 
-String-match ops (`contains` / `starts_with` / `ends_with`) may fail validation.
-Use `creator.variable` downstream.
+- Operators: `==`, `!=`, `>`, `>=`, `<`, `<=`, `isin`, `not_in`, `is_null`, `is_not_null`, `between`, `not_between`, `contains`, `starts_with`, `ends_with`.
+- Enumeration mapping: `F(variable)` maps labels via `enumeration_code_for` to backend codes (often `"1"`/`"0"`).
+- Negating string ops (`contains`, `starts_with`, `ends_with`) with `~` is unsupported (`UnsupportedOperationError`); those ops may also fail backend validation.
 
-## Pipeline
+## Preprocessing (5 classes)
 
-**31** typed methods — full catalog in `07-pipeline-algorithms.md`; smoke test
-`examples/algorithm_examples.py`.
+1. `MissingValuesHandler(strategies={age: "median", sex: "most_frequent"}, fill_values=...)` — `drop`/`mean`/`median`/`most_frequent`/`constant`; `most_frequent` is per-dataset.
+2. `OutlierWinsorizer(strategies={mmse: "iqr"}, tails={mmse: "both"}, folds={mmse: 1.5})`.
+3. `LongitudinalTransformer(visit1=..., visit2=..., strategies={...})` — requires `dataset`, `subjectid`, `visitid`.
+4. `CategoricalColumnCreator(label="Group", rules={...}, default_enumeration="Other")`.
+5. `KMeansClusterCreator(label="Cluster", source=kmeans_result)` — reuses `reusable_preprocessing` clusters and auto-adds `"drop"` for unhandled `cluster_variables`.
 
-```python
-pipeline = mip.Pipeline(analysis_set=..., filters=..., handle_missing=..., new_columns=[creator])
-pipeline.available_algorithms(); pipeline.histogram(variable=mmse, bins=20)
-pipeline.logistic_regression(x=[age, sex], y=diagnosis, positive_class="AD")
-```
+Pass creator instances in `new_columns=[creator]`; reference `creator.variable` in downstream algorithm calls.
 
-No `Pipeline.run()`. `new_columns` takes creators. Registries:
-`client.algorithms().list()` / `.search(...)`; `client.analyses().list()`.
-`Algorithm.summary()` → `{label, description, type}` only.
+## Results & registries
 
-## Results
+- Prefer `result.highlights()` for compact metrics; also `result.to_frame()`, `result.plot()`, `result.raw`, `result.payload`.
+- `result.summary()` returns the raw aggregate result (`self.raw`).
+- Only non-CV `logistic_regression` supports sklearn export (`result.to_sklearn()`, `result.feature_schema()`).
+- Registries: `client.algorithms().list()` / `.search(...)`, `client.analyses().list()`.
+- `Algorithm.summary()` returns `{label, description, type}` only.
+- Optional UI: `catalog.browse()` / `dm.browse()` (`ipywidgets`).
 
-```python
-result.highlights(); result.to_frame(); result.summary(); result.raw; result.payload
-# plots: result.plot() for histogram/describe/tests/pearson/logistic
-# logistic only: result.to_sklearn(), result.feature_schema()
-# optional UI: catalog.browse() / dm.browse() (ipywidgets)
-```
-
-Common `summary()` keys: describe → `featurewise[].data.*`; histogram →
-`bins`/`counts`; t-test → `p` (not `p_value`); chi-square → `p_value`; logistic →
-`summary.coefficients` / `pvalues` / `lower_ci` / `upper_ci`. Full shapes: `07`.
-
-**Next file:** `python-client/mip/` only when fixing client behavior.
+All 31 pipeline calls: `07-pipeline-algorithms`.
