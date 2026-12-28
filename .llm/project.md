@@ -1,21 +1,8 @@
 # Project Memory
 
-## Purpose
-Runtime memory support for LLM/Codex work in this repository.
+Runtime state for **mip-jupyter** agent sessions. Augments—never overrides—static docs (`AGENTS.md`, `python-client/mip/agent_docs/`).
 
-## Static instruction sources
-- `AGENTS.md`
-- `python-client/mip/agent_docs/INDEX.md`
-- `python-client/mip/agent_docs/wiki/*.md`
-
-## Runtime state
-- `.llm/chats/<chat_id>/`
-
-## Important rule
-`.llm` runtime state augments static instructions. It does not override them.
-
-## Secret policy
-Do not store secrets or raw sensitive outputs.
-
-## Notebook policy
-Track notebook path, stable cell marker, execution status, and summarized outputs/errors.
+- Chat state: `.llm/chats/<chat_id>/` (git-ignored)
+- Templates: `.llm/templates/` (6 files)
+- Policy: no secrets, tokens, raw data, or large sensitive outputs.
+- Notebooks: track path, stable marker, execution status, and summarized outputs.

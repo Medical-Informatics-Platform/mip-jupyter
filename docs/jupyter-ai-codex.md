@@ -221,7 +221,7 @@ Use these prompts to verify that Cohort Scout follows the wiki instead of greppi
 
 | Prompt | Expected reads |
 |--------|----------------|
-| `@Cohort Scout explain how mip.Client.from_env() gets configuration` | `read-guide --page 05-env-and-backend --topic "Client.from_env"` |
+| `@Cohort Scout explain how mip.Client.from_env() gets configuration` | `read-guide --page 05-env-and-backend --topic from_env` |
 | `@Cohort Scout summarize what a new MIP user should do first` | `read-guide --page 01-onboarding` and optionally `workspace/Welcome.ipynb` outline |
 | `@Cohort Scout create a new scratch notebook named mcp_probe.ipynb with one markdown cell that says MCP OK` | MCP CLI only; use `read-guide --page 04-jupyter-mcp` if command details are needed |
 | `@Cohort Scout run a novel statistical stroke analysis with significance on SSR` | `read-guide --page recipes/stroke-analysis --topic novel`; `mip-data-model-summary stroke --version 3.7`; confirm SSR coverage; `scratch-write-file scratch/<name>.py` (whole script, `# %%` markers, one arg per line or `--content-file`); `scratch-replace-snippet` for small fixes; run script; `scratch-to-notebook`; no heredocs |

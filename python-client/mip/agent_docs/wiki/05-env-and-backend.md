@@ -1,62 +1,40 @@
 # Environment and Backend Configuration
 
-**Read when:** The user asks how `Client.from_env()` works, which env vars to set, or how notebooks reach the backend.
-
-**Skip if:** The task is purely notebook editing via MCP (`04-jupyter-mcp.md`).
-
-## Architecture
+**Read when:** How connection configuration, environment variables, token refresh, or remote login work.
 
 ```text
-Jupyter notebook → mip Python client → platform-backend (/services) → Exaflow
+Jupyter notebook -> mip client -> platform-backend (/services) -> Exaflow
 ```
 
-Notebooks never call Exaflow directly.
+## Client.from_env()
 
-## `Client.from_env()` reads
+Environment variables read by `Client.from_env()`:
 
 | Variable | Purpose |
 |----------|---------|
-| `PLATFORM_BACKEND_URL` or `MIP_BASE_URL` | Backend base URL, e.g. `http://127.0.0.1:8080/services` |
-| `PLATFORM_TOKEN` or `MIP_TOKEN` | Bearer token for platform-backend |
-| `MIP_URL` | Remote only: portal base `https://<host>`; derives backend `{MIP_URL}/services` unless `PLATFORM_BACKEND_URL` / `MIP_BASE_URL` is set (same host only). Access comes from `MIP_API_TOKEN` or a `mip login` sign-in (Keycloak), never from `MIP_TOKEN`. Defaults to the portal `mip login` signed in to last |
-| `MIP_API_TOKEN` | Remote only, last resort for programs that cannot run `mip login --token`; never in `.env` files, notebooks or repositories. On first use it is imported into the saved sign-in (marked by a SHA-256 of the value); later runs with the same value renew from the saved sign-in, so refresh-token rotation keeps working. An existing `mip login` sign-in is never replaced — then the env token is renewed in memory only. Where nothing can be saved (read-only home, CI) it is renewed in memory only. Takes precedence over a `mip login` sign-in |
-| `PLATFORM_BACKEND_TIMEOUT` | Request timeout in seconds (default `30`) |
-| `PLATFORM_BACKEND_ALLOW_REDIRECTS` | Set to `1` to follow redirects |
+| `PLATFORM_BACKEND_URL` / `MIP_BASE_URL` | Backend URL ending in `/services` |
+| `PLATFORM_TOKEN` / `MIP_TOKEN` | Hosted bearer token (ignored on remote path) |
+| `MIP_URL` | Remote portal `https://<host>`; derives `{MIP_URL}/services` |
+| `MIP_API_TOKEN` | Remote last-resort token; requires a remote portal |
+| `PLATFORM_BACKEND_TIMEOUT` | Timeout in seconds (default `30`) |
+| `PLATFORM_BACKEND_ALLOW_REDIRECTS` | `1`/`true`/`True` to follow redirects |
 
-## Local defaults
+Precedence & safety rules in `Client.from_env()`:
 
-`uv run mip-notebook` sets `PLATFORM_BACKEND_URL` to `http://127.0.0.1:8080/services` unless already set.
+- Remembered portal: `default` in `~/.config/mip/credentials.json` (`mip login`) is used only when `MIP_URL`, `PLATFORM_BACKEND_URL`, and `MIP_BASE_URL` are all unset.
+- Same-origin HTTPS: `MIP_URL` and backend URL must share scheme, host, and port. HTTPS required except loopback (`localhost`, `127.0.0.1`, `::1`); embedded credentials forbidden.
+- `MIP_API_TOKEN` requires a remote portal; imports into saved sign-in (SHA-256 tagged) so rotation works (read-only homes renew in memory only). An existing `mip login` sign-in always wins and is never replaced.
+- Remote isolation: on the remote path, `MIP_TOKEN`, `PLATFORM_TOKEN`, and `mip_token`/`.mip_token` are ignored.
+- **Hosted (JupyterHub):** when non-remote, token precedence is `PLATFORM_TOKEN` → `MIP_TOKEN` → `mip_token`/`.mip_token` file (cwd). Under default `kubespawner`, `pre_spawn_hook` (`inject_platform_token`) injects `MIP_TOKEN` at spawn (dummy-auth fallback: Hub's `MIP_TOKEN`/`PLATFORM_TOKEN`). Under `operator`/`operator-api`, `MIP_TOKEN` is **not** in pod env; `mip` fetches the first token on demand from `GET {JUPYTERHUB_API_URL}/platform-token`.
+- **Hub refresh:** using `JUPYTERHUB_API_URL` + `JUPYTERHUB_API_TOKEN`, client calls `GET {JUPYTERHUB_API_URL}/platform-token` (`allow_redirects=False`; rejects redirects, non-200, invalid/expired tokens). `platform_token_service.py` permits only the user's own server token: **403** unauthenticated/service/wrong token (never suggest `/hub/token`); **401** missing or expired/unrefreshable (re-login to Hub).
 
-Docker image (`docker/singleuser/Dockerfile`) defaults to `http://platform-backend:8080/services`.
+## Own computer & defaults
 
-## JupyterHub
-
-Hub may inject `JUPYTERHUB_API_URL` and `JUPYTERHUB_API_TOKEN` for token refresh.
-The client fetches platform tokens from `{JUPYTERHUB_API_URL}/platform-token`, which
-answers only the user's own servers (their `JUPYTERHUB_API_TOKEN`). Hub 403 = any other
-token, including ones users create on `/hub/token`; hub 401 = no stored platform token
-(user must open the Notebook page to sign in).
-
-## Own computer (remote)
-
-User guide: `docs/user/remote-access.md`. `pip install mip-analysis-client`, then run
-`mip login https://<host>` for the device flow in a browser, or `mip login --token https://<host>`
-with a token from the portal's account page. `MIP_API_TOKEN` is a last resort for programs
-that cannot run `mip login --token`; never put it in `.env` files, notebooks or repositories.
-The portal signed in to last is remembered in the credentials file and used when `MIP_URL` is unset
-(never when `PLATFORM_BACKEND_URL`/`MIP_BASE_URL` is set, as in the notebook). Both use the public Keycloak client named by
-`{backend}/auth-config` and keep a refresh token per portal in `~/.config/mip/credentials.json`;
-the client renews access tokens itself (code: `mip/keycloak.py`). `mip logout` revokes them.
-Remote URLs must be `https://` (localhost may use `http://`).
+- Local runner (`uv run mip-notebook`): `http://127.0.0.1:8080/services`. Image default: `http://platform-backend:8080/services`.
+- Remote login: `mip login https://<host>` (device flow) or `mip login --token https://<host>`; `mip logout` revokes and removes saved credentials. Guide: `docs/user/remote-access.md`.
 
 ## Security
 
-- Never commit real tokens or credentials.
-- Never log `MIP_TOKEN`, `PLATFORM_TOKEN`, or cookie values.
-- Codex shell excludes env vars matching `*PASSWORD*`, `*TOKEN*`, `*SECRET*`, `*COOKIE*`, `*SESSION*`.
+Never commit or log tokens/cookies. Codex shell excludes `*PASSWORD*`, `*TOKEN*`, `*SECRET*`, `*COOKIE*`, `*SESSION*`.
 
-## Source reference
-
-Implementation: `python-client/mip/client.py` (`Client.from_env()`).
-
-**Next file:** `01-onboarding.md` if the user is ready to run analysis.
+Source: `python-client/mip/client.py`, `keycloak.py`, `transport.py`.

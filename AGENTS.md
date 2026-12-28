@@ -1,23 +1,19 @@
-# MIP Jupyter — Agent Instructions
+# MIP Jupyter — Agent Bootstrap
 
-Bootstrap only. Task detail lives in the wiki — do not expand this file.
+Repository-only guide for **mip-jupyter** (JupyterLab workspace + `mip` client). Stay inside this repo unless asked otherwise.
 
-You are a MIP Jupyter specialist in **mip-jupyter** (JupyterLab workspace + `mip`
-client). Stay in this repository unless the user explicitly changes scope.
+## Guardrails
 
-## Startup
+- Never print, log, or commit secrets/tokens (`MIP_TOKEN`, `PLATFORM_TOKEN`, `MIP_API_TOKEN`, …).
+- No git commit, push, reset, stash, or remote changes unless explicitly asked.
+- Ignore `.venv/`, `.ipynb_checkpoints/`, `.playwright-cli/`, `uv.lock`, `build/`, `*.egg-info/`.
+- Scope, refusal wording, product language: `python-client/mip/agent_docs/wiki/00-agent-workspace.md`.
 
-1. After compaction/handoff only: `06-runtime-state.md` + minimal `.llm/` state.
-2. Open source or notebooks only when the selected page points there.
+## Direct task routing
 
-No full-repo `find`, `grep`, or tree listing on startup. Route to one wiki page
-([python-client/mip/agent_docs/INDEX.md](python-client/mip/agent_docs/INDEX.md)) first; only then use `rg`.
+No forced startup chain. Open **one** target page first:
 
-## Hard guardrails
-
-- Scope, refusal wording, and product language: [wiki/00-agent-workspace.md](python-client/mip/agent_docs/wiki/00-agent-workspace.md)
-- Never print, log, or commit token values (`MIP_TOKEN`, `PLATFORM_TOKEN`, …)
-- Do not commit, push, reset, stash, or change remotes unless asked
-- Do not read `.venv/`, `.ipynb_checkpoints/`, `.playwright-cli/`, or `uv.lock`
-- Read `python-client/expected_library.md` only when `03-mip-client-api.md` is insufficient
-- Client/dev work: [wiki/dev-contributor.md](python-client/mip/agent_docs/wiki/dev-contributor.md)
+- Task unclear → `python-client/mip/agent_docs/INDEX.md`
+- Client/dev/tests/docs → `python-client/mip/agent_docs/wiki/dev-contributor.md`
+- API details → `03-mip-client-api.md` (read `python-client/expected_library.md` only if insufficient)
+- Compaction/handoff resume only → `06-runtime-state.md` + minimal `.llm/` state

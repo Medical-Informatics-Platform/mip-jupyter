@@ -1,56 +1,28 @@
-# MIP Jupyter LLM Wiki — Index
+# MIP Agent Guide — Index
 
-**Read when:** Intent is unclear and you need to pick a task page.
+**Read when:** Task intent is unclear and you need to pick one guide page.
 
-**Skip if:** Production Cohort Scout catalog instructions already name the page,
-or the user needs a one-line answer already in the active notebook.
-
-## Production cold start (Cohort Scout)
-
-Do **not** load this index, `AGENTS.md`, or `00-agent-workspace` by default.
-Call one `jupyter-mcp read-guide --page PAGE` (add `--topic` when intent is known).
-Use this index only when the page is unclear. Use `00` only for refusal/scope wording.
-Never bare `read-guide` and never `find`/`grep` the wiki tree.
-
-## IDE / Cursor startup
-
-1. `AGENTS.md` is the bootstrap — do not reread it.
-2. Pick **one** page from the routing table (or go straight to it).
-3. Open source/notebooks only when that page points there.
-4. After compaction/handoff: `06-runtime-state.md` + minimal `.llm/` for the chat.
-5. No full-repo `find` / `grep` / tree listing on startup.
-
-## Ignore unless a page requires it
-
-`.venv/`, `.ipynb_checkpoints/`, `.playwright-cli/`, `uv.lock`, `build/`,
-`*.egg-info/`, `__pycache__/`, and `python-client/tests/` (except client work).
-
-## Docs layers
-
-- **Agent wiki** (`python-client/mip/agent_docs/`) — one page at a time via `read-guide`
-- **User docs** — workspace `docs/` via `search-docs`
-- **Production:** shell bridge only; never scan the bundled wiki tree
+Optional router only. Skip this page (and `AGENTS.md` / `00-agent-workspace`) when the task already names a target page. Never read every page or scan the wiki tree.
 
 ## Routing
 
-| User intent | Wiki page | Suggested `--topic` |
-|-------------|-----------|---------------------|
-| Refusal / product language | `00-agent-workspace` | `scope` |
-| New MIP user | `01-onboarding` | — |
-| Analysis pipeline | `02-analysis-workflow` | — |
-| Algorithm catalog | `07-pipeline-algorithms` | `methods` |
-| MIP Python API | `03-mip-client-api` | — |
-| Notebook create/edit | `04-jupyter-mcp` | `payload` |
-| Env / `Client.from_env()` | `05-env-and-backend` | `from_env` |
-| Compaction / handoff | `06-runtime-state` | — |
-| Exploration | `agent-exploration` | — |
-| Stroke / novel stroke | `recipes/stroke-analysis` only | `novel` |
-| Client / tests / commits | `dev-contributor` | — |
+| Task | Page key | `--topic` |
+|------|----------|-----------|
+| Refusal, product language | `00-agent-workspace` | `scope` |
+| First steps, new user | `01-onboarding` | — |
+| Analysis workflow, run modes | `02-analysis-workflow` | — |
+| Python API, filters | `03-mip-client-api` | `filters` |
+| Preprocessing builders | `03-mip-client-api` | `preprocessing` |
+| Notebook create/edit/run | `04-jupyter-mcp` | `payload` |
+| Connection, auth, backend | `05-env-and-backend` | `from_env` |
+| Resume after compaction | `06-runtime-state` | — |
+| Algorithm catalog (31) | `07-pipeline-algorithms` | `methods` |
+| Multi-step study flow | `agent-exploration` | — |
+| Stroke analysis | `recipes/stroke-analysis` | `novel` |
+| Repo dev, tests, releases | `dev-contributor` | — |
 
-Full API contract: [expected_library.md](../../expected_library.md) — not on startup.
+CLI: `jupyter-mcp read-guide --page PAGE --topic TOPIC` (hosted) or `mip guide PAGE --topic TOPIC` (local).
 
-## Wiki page rules
+User docs: workspace `docs/` via `search-docs`. Full API contract (repo checkout only): `python-client/expected_library.md`.
 
-One page = one job; ≤~80 lines. Prefer `--topic` over full-page reads.
-
-**Next file:** the single routed wiki page for the user's task.
+Skip unless requested: `.venv/`, `.ipynb_checkpoints/`, `.playwright-cli/`, `uv.lock`, `build/`, `*.egg-info/`, `__pycache__/`, `python-client/tests/`.

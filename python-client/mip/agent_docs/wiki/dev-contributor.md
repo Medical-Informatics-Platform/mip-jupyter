@@ -1,81 +1,44 @@
 # Developer and Contributor Guide
 
-**Read when:** The user is modifying `python-client/mip/`, tests, the notebook runner, or preparing commits.
+**Read when:** Modifying `python-client/mip/`, `dev/`, tests, docs, Docker images, or preparing releases.
 
-**Skip if:** The user is doing federated analysis in a notebook — use `01-onboarding.md` or `02-analysis-workflow.md` instead.
+## Checkout map
 
-## Project structure
+- `python-client/` — self-contained `mip-analysis-client` (`import mip`); must never import or read outside itself.
+- `python-client/mip/agent_docs/` — packaged guide (12 keys, 13 Markdown files) backing `mip guide` and `dev/jupyter_mcp_tools.py`.
+- `python-client/expected_library.md` — public API contract; update with `docs/user/api-reference.md` and `03-mip-client-api` when API changes.
+- `workspace/` — seeded notebook template (`Welcome.ipynb`).
+- `docs/user/` — canonical user docs copied into workspace `docs/`.
+- `dev/` — local runner, MCP bridge, Codex bootstrap, and workspace checks.
+- `docker/` — `singleuser/` and `hub/` image definitions.
 
-- `workspace/Welcome.ipynb` — local getting-started notebook
-- `examples/` — not in this repo: the examples (e.g. `feres_analysis.ipynb`) live in
-  `Medical-Informatics-Platform/mip-examples`; clone it into `workspace/examples/` (git-ignored) for local runs
-- `docs/user/` — canonical user documentation (shipped to workspace `docs/`)
-- `python-client/` — the `mip-analysis-client` package (import `mip`); self-contained, released with every mip-jupyter release, at its version
-- `python-client/tests/` — client unit tests; workspace checks (docs, notebook, jupyter-mcp) live in `dev/`
-- `python-client/expected_library.md` — public API contract exercised by `workspace/Welcome.ipynb`
-- `python-client/mip/agent_docs/` — this agent wiki, shipped in the wheel; `mip/agent.py` (guide + compact summaries) backs both the `mip` command and the hosted Jupyter MCP tools in `dev/jupyter_mcp_tools.py`
+External repos: deployment/ops live in `mip/deployment`; notebook operator (`hbpmip/mip-notebook-operator`) lives in `Medical-Informatics-Platform/mip` (`operator/`, `documentation/notebook-operator.md`); runnable examples (`algorithm_examples.py`, `FERES/feres_analysis.ipynb`) live in `Medical-Informatics-Platform/mip-examples` (clone into git-ignored `workspace/examples/`).
 
-Do not hand-edit generated artifacts in `build/`, `*.egg-info/`, or `__pycache__/`.
+## Prerequisites, packaging & entry points
 
-When the public API changes, update these together:
+- Local Codex: `codex-acp` on `PATH` (`npm install -g @zed-industries/codex-acp`; runner wraps it). Optional debugging CLI: `npm install -g @openai/codex`.
+- Build backend: Hatchling (`pyproject.toml` and `python-client/pyproject.toml`).
+- Python ranges: root `>=3.11.5,<3.13`; `python-client` `>=3.10,<3.13`.
+- Extras: `--extra dev` (pytest), `--extra notebook` (plotting/widgets).
+- Scripts: `mip` (`mip.cli:main`), `mip-notebook` (`dev.notebook:main`), `mip-jupyter-mcp` (`dev.jupyter_mcp_cli:main`).
+- Entry point: `jupyter_ai.personas` → `cohort-scout`.
 
-- `python-client/expected_library.md`
-- `docs/user/api-reference.md`
-- `python-client/mip/agent_docs/wiki/03-mip-client-api.md`
-
-Notebook outputs in `workspace/Welcome.ipynb` should be re-run after API changes. Prefer committed outputs for onboarding notebooks (documented convention).
-
-## Build, test, and development
+## Verification
 
 ```bash
 uv sync --extra dev
-uv run mip-notebook
-npm install -g @zed-industries/codex-acp   # dev tests import the Codex persona
 uv run pytest dev python-client/tests -q
 uv run python python-client/verify_script.py
+scripts/eval-cohort-scout-context.sh
 ```
 
-Run the client tests from `python-client/` with both extras installed. The
-notebook extra supplies the plotting dependencies used in the test suite.
+Client-only check from `python-client/`: `uv sync --extra dev --extra notebook`, then `uv run pytest -q` (mock HTTP with `unittest.mock`; no live calls). Image check: `scripts/smoke-singleuser-image.sh <tag>`. Hub spawner tests (`docker/hub/test_notebook_spawner.py`, `docker/hub/test_notebook_api_spawner.py`) run inside the hub image in CI after build.
 
-```bash
-uv sync --extra dev --extra notebook
-uv run pytest -q
-uv run python verify_script.py
-```
+`workspace/Welcome.ipynb` outputs must remain empty with `null` execution counts.
 
-For notebook widgets and plotting in a standalone installation, use
-`python3 -m pip install "mip-analysis-client[notebook]"`.
+## Further docs
 
-Discover data models before creating an `AnalysisSet`:
-
-```python
-client.catalog().data_model("code", version="x.y")
-```
-
-## Coding style
-
-- Python 3, PEP 8, 4-space indentation
-- `snake_case` functions/variables, `PascalCase` classes, `UPPER_SNAKE_CASE` env vars
-- Docstrings for public APIs
-- Explicit error messages; no hidden network side effects in tests
-
-## Testing guidelines
-
-- Files: `test_*.py`; methods: `test_<behavior>`
-- Mock HTTP calls with `unittest.mock`, including `requests.Session`. Keep tests free of live HTTP calls.
-- Add a regression test with every behavior fix.
-- `python-client/` must not import or read anything outside itself
-
-## Commit and PR guidelines
-
-- Concise imperative commit subjects, e.g. `fix(client): handle expired token refresh`
-- One logical change per commit
-- PRs: what changed, why, test commands, config/env impacts
-- Notebook/UX changes: screenshots or output snippets
-
-## Security
-
-Never commit credentials. Use `PLATFORM_BACKEND_URL`, `PLATFORM_TOKEN`, `MIP_TOKEN`, `PLATFORM_BACKEND_TIMEOUT`, and `PLATFORM_BACKEND_ALLOW_REDIRECTS`.
-
-**Next file:** The specific `python-client/mip/` module under change.
+- Layout: `docs/repository-layout.md`
+- Releases & CI: `docs/release-process.md`
+- Operators & images: `docs/operators.md`
+- Codex prototype: `docs/jupyter-ai-codex.md`
